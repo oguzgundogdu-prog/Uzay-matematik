@@ -3,296 +3,375 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Cube Math: Builder</title>
+<title>Cube Quest: Master Builder</title>
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
 
     :root {
         --sky: #87CEEB;
-        --grass: #7CFC00;
-        --dirt: #8B4513;
-        --stone: #808080;
+        --ui-bg: #3c3c3c;
+        --btn-border: #1e1e1e;
+        --text-color: #ffffff;
     }
 
     body {
         margin: 0;
         background-color: var(--sky);
-        font-family: 'Press Start 2P', cursive;
+        font-family: 'VT323', monospace;
         overflow: hidden;
-        touch-action: none;
         user-select: none;
+        touch-action: manipulation;
     }
+
+    /* GÖKYÜZÜ VE BULUTLAR */
+    .sky-container {
+        position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+        background: linear-gradient(to bottom, #87CEEB, #E0F6FF);
+        z-index: -1;
+    }
+    .cloud {
+        position: absolute; background: white; border-radius: 20px;
+        opacity: 0.8; animation: moveCloud linear infinite;
+    }
+    @keyframes moveCloud { from { transform: translateX(100vw); } to { transform: translateX(-100vw); } }
 
     /* OYUN ALANI */
     #game-container {
-        position: relative;
-        width: 100%;
-        height: 100vh;
-        background: linear-gradient(to bottom, #87CEEB 60%, #fff 100%);
-        overflow: hidden;
+        position: relative; width: 100%; height: 100vh; overflow: hidden;
     }
 
-    /* KARAKTER VE DÜNYA */
+    /* KARAKTER */
     .character {
-        position: absolute;
-        bottom: 35%; /* Platformun üstünde */
-        left: 20%;
-        font-size: 60px;
-        transition: left 0.5s, bottom 0.3s;
-        z-index: 10;
-        filter: drop-shadow(5px 5px 0 rgba(0,0,0,0.3));
+        position: absolute; bottom: 32%; left: 15%;
+        width: 60px; height: 60px;
+        font-size: 60px; line-height: 60px; text-align: center;
+        z-index: 10; transition: left 0.5s, bottom 0.2s;
+        filter: drop-shadow(4px 4px 0 rgba(0,0,0,0.3));
     }
     
+    /* ZEMİN (BLOKLAR) */
     .ground-layer {
-        position: absolute;
-        bottom: 0;
-        width: 200%; /* Hareket etmesi için geniş */
-        height: 35%;
-        display: flex;
-        transition: transform 0.5s linear;
+        position: absolute; bottom: 0; height: 32%; display: flex;
+        transition: transform 0.5s ease-in-out;
     }
 
     .block {
-        width: 100px;
-        height: 100%;
-        box-sizing: border-box;
-        border-right: 2px solid rgba(0,0,0,0.1);
+        width: 80px; height: 100%; box-sizing: border-box;
+        border: 4px solid rgba(0,0,0,0.2);
         position: relative;
+        display: flex; align-items: flex-start; justify-content: center;
+        padding-top: 10px; font-size: 20px;
     }
     
-    .block.grass { background: linear-gradient(to bottom, #4CAF50 20%, #795548 20%); }
-    .block.water { background: linear-gradient(to bottom, #2980b9, #3498db); border-top: 5px solid rgba(255,255,255,0.5); }
-    .block.bridge { background: #8e44ad; border: 4px solid #f1c40f; box-shadow: inset 0 0 20px #2c3e50; }
+    /* Biome Renkleri */
+    .forest .grass { background: #7CFC00; border-top: 10px solid #55a604; }
+    .desert .grass { background: #F4A460; border-top: 10px solid #d28c4f; }
+    .snow .grass { background: #fffafa; border-top: 10px solid #e1e1e1; }
 
-    /* UI ÜST KISIM */
+    .block.water { background: #3498db; border-top: none; opacity: 0.8; margin-top: 20px; height: 80%; }
+    .block.lava { background: #e74c3c; border-top: none; margin-top: 20px; height: 80%; animation: pulse 1s infinite; }
+    
+    .block.bridge { background: #8e44ad !important; border: 4px solid #f1c40f !important; margin-top: 0 !important; height: 100% !important; opacity: 1 !important; }
+
+    .castle { font-size: 100px; position: absolute; bottom: 32%; right: -200px; }
+
+    /* UI ÜST BAR */
     .hud {
-        position: absolute; top: 0; left: 0; width: 100%;
-        padding: 20px;
-        display: flex; justify-content: space-between;
-        box-sizing: border-box;
+        position: absolute; top: 0; left: 0; width: 100%; padding: 10px;
+        display: flex; justify-content: space-between; box-sizing: border-box;
     }
-    .score-box {
-        background: rgba(0,0,0,0.5);
-        color: white;
-        padding: 10px 20px;
-        border-radius: 10px;
-        border: 4px solid white;
+    .hud-box {
+        background: rgba(0,0,0,0.6); color: white; padding: 5px 15px;
+        font-size: 24px; border: 3px solid white; border-radius: 5px;
+        display: flex; align-items: center; gap: 10px;
     }
 
-    /* SORU PANELİ (Minecraft Envanteri Gibi) */
-    .crafting-panel {
-        position: absolute;
-        bottom: 40%;
-        left: 50%;
-        transform: translateX(-50%);
-        background: #C6C6C6;
-        border: 4px solid #373737;
-        padding: 10px;
-        display: none; /* Başlangıçta gizli */
-        flex-direction: column;
-        align-items: center;
-        box-shadow: 10px 10px 0 rgba(0,0,0,0.5);
-        z-index: 20;
+    /* HEART SYSTEM */
+    .hearts { display: flex; gap: 5px; color: red; font-size: 24px; }
+
+    /* CRAFTING PANELİ (SORU) */
+    .craft-modal {
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(0,0,0,0.8); z-index: 100;
+        display: none; align-items: center; justify-content: center;
     }
     
-    .crafting-panel.active { display: flex; animation: popUp 0.3s; }
-
-    .question-display {
-        background: #8B8B8B;
-        color: white;
-        padding: 15px;
-        width: 250px;
-        text-align: center;
-        margin-bottom: 15px;
-        border: 2px solid #373737;
-        box-shadow: inset 2px 2px 0 #000;
-        font-size: 20px;
-        line-height: 1.5;
+    .craft-box {
+        background: #C6C6C6; border: 4px solid #373737; width: 90%; max-width: 350px;
+        padding: 15px; text-align: center; position: relative;
+        box-shadow: 10px 10px 0 #000;
     }
-
-    .options-grid {
-        display: flex;
-        gap: 10px;
-    }
-
-    .craft-btn {
-        width: 80px;
-        height: 80px;
-        background: #8B8B8B;
-        border: 4px solid #fff;
-        border-right-color: #373737;
-        border-bottom-color: #373737;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 24px;
-        cursor: pointer;
-        position: relative;
-    }
-    .craft-btn:active { border: 4px solid #373737; border-right-color: #fff; border-bottom-color: #fff; }
     
-    .craft-btn::after {
-        content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
-        background: rgba(0,0,0,0.1); pointer-events: none;
+    .question-text {
+        font-size: 40px; margin: 20px 0; color: #333; font-weight: bold;
     }
-
-    /* BLOK EFEKTLERİ */
-    @keyframes popUp { from { transform: translateX(-50%) scale(0.5); } to { transform: translateX(-50%) scale(1); } }
-    @keyframes jump { 0% { bottom: 35%; } 50% { bottom: 55%; } 100% { bottom: 35%; } }
-
-    .notification {
-        position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%);
-        font-size: 40px; color: #f1c40f; text-shadow: 4px 4px 0 #000;
-        display: none; animation: floatUp 1s forwards; z-index: 50;
+    
+    .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    
+    .mc-btn {
+        background: #8B8B8B; border: 4px solid #fff; border-right-color: #373737; border-bottom-color: #373737;
+        padding: 20px; font-size: 30px; cursor: pointer; color: white; text-shadow: 2px 2px 0 #000;
     }
-    @keyframes floatUp { 0% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -100px); } }
+    .mc-btn:active { border: 4px solid #373737; border-right-color: #fff; border-bottom-color: #fff; }
+
+    /* MARKET & MENÜ */
+    .menu-screen {
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: url('https://art.pixilart.com/978051756536098.png');
+        background-size: cover;
+        z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    
+    .title { font-size: 60px; color: #f1c40f; text-shadow: 5px 5px 0 #000; margin-bottom: 20px; text-align:center; line-height:1; }
+    
+    .shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+    .skin-card {
+        background: rgba(0,0,0,0.7); border: 2px solid white; padding: 10px;
+        cursor: pointer; text-align: center; color: white;
+    }
+    .skin-card.locked { opacity: 0.5; }
+    .skin-card.selected { border-color: #f1c40f; background: rgba(241, 196, 15, 0.3); }
+
+    /* ANİMASYONLAR */
+    @keyframes jump { 0% { bottom: 32%; } 50% { bottom: 50%; } 100% { bottom: 32%; } }
+    @keyframes pulse { 0% { opacity: 0.8; } 50% { opacity: 1; } 100% { opacity: 0.8; } }
 
 </style>
 </head>
 <body>
 
-<div id="game-container">
-    <div class="hud">
-        <div class="score-box">Elmas: <span id="score">0</span> 💎</div>
-        <div class="score-box">Seviye: <span id="level">1</span></div>
+<div id="menu-screen" class="menu-screen">
+    <div class="title">CUBE<br>QUEST</div>
+    <div class="hud-box">💎 Elmas: <span id="menu-gems">0</span></div>
+    
+    <button class="mc-btn" onclick="startGame()" style="margin-top:20px; background:#4CAF50;">OYNA ▶</button>
+    
+    <div style="margin-top: 30px; background:rgba(0,0,0,0.8); padding:10px; border:2px solid white;">
+        <div style="color:white; margin-bottom:10px;">KOSTÜM SEÇ:</div>
+        <div class="shop-grid">
+            <div class="skin-card selected" onclick="selectSkin(0)">
+                <div style="font-size:40px;">🟦</div>
+                <div>Steve</div>
+            </div>
+            <div class="skin-card locked" id="skin-1" onclick="buySkin(1, 50)">
+                <div style="font-size:40px;">🟩</div>
+                <div id="price-1">50 💎</div>
+            </div>
+            <div class="skin-card locked" id="skin-2" onclick="buySkin(2, 100)">
+                <div style="font-size:40px;">🧟</div>
+                <div id="price-2">100 💎</div>
+            </div>
+            <div class="skin-card locked" id="skin-3" onclick="buySkin(3, 200)">
+                <div style="font-size:40px;">🦸</div>
+                <div id="price-3">200 💎</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="game-container" class="forest"> <div class="sky-container">
+        <div class="cloud" style="width:100px; height:30px; top:20%; animation-duration: 20s;"></div>
+        <div class="cloud" style="width:140px; height:40px; top:10%; animation-duration: 35s;"></div>
     </div>
 
-    <div class="character" id="steve">🟦</div>
-    <div id="msg" class="notification">+1 BLOK!</div>
+    <div class="hud">
+        <div class="hearts" id="hearts">❤️❤️❤️</div>
+        <div class="hud-box">💎 <span id="game-gems">0</span></div>
+    </div>
+
+    <div class="character" id="player">🟦</div>
+    
+    <div class="castle" id="castle">🏰</div>
 
     <div class="ground-layer" id="ground">
         </div>
+</div>
 
-    <div class="crafting-panel" id="panel">
-        <div style="font-size: 12px; margin-bottom: 5px; color: #333;">KÖPRÜ İNŞA ET:</div>
-        <div class="question-display" id="q-text">10 ÷ 2 = ?</div>
-        <div class="options-grid" id="opt-area">
-            </div>
+<div id="craft-modal" class="craft-modal">
+    <div class="craft-box">
+        <div style="color:#333;">KÖPRÜ İNŞA ETMEK İÇİN:</div>
+        <div class="question-text" id="q-text">2 x 3 = ?</div>
+        <div class="options-grid" id="opt-area"></div>
     </div>
 </div>
 
 <script>
-    // --- OYUN AYARLARI ---
-    const Game = {
-        score: 0,
-        level: 1,
-        position: 0, // Kaçıncı bloktayız
+    // --- OYUN VERİLERİ ---
+    let Game = {
+        gems: 0,
+        unlockedSkins: [0], // 0: Steve
+        currentSkin: 0,
+        level: 1, // 1: Orman, 2: Çöl, 3: Kar
+        hearts: 3,
+        position: 0,
         isMoving: false,
-        blocks: [] // Blok tipleri (grass, water)
+        blocks: [],
+        levelLength: 20 // 20 blok sonra kale gelir
     };
 
-    const steve = document.getElementById('steve');
-    const ground = document.getElementById('ground');
-    const panel = document.getElementById('panel');
+    const Skins = [
+        { icon: '🟦', name: 'Steve' },
+        { icon: '🟩', name: 'Creeper' },
+        { icon: '🧟', name: 'Zombi' },
+        { icon: '🦸', name: 'Hero' }
+    ];
 
-    // --- BAŞLANGIÇ ---
-    function init() {
-        // İlk 10 bloğu oluştur (Düz zemin)
-        for(let i=0; i<5; i++) {
-            addBlock('grass');
+    // --- MARKET SİSTEMİ ---
+    function updateMenu() {
+        document.getElementById('menu-gems').innerText = Game.gems;
+        for(let i=1; i<4; i++) {
+            let card = document.getElementById(`skin-${i}`);
+            let priceText = document.getElementById(`price-${i}`);
+            
+            if(Game.unlockedSkins.includes(i)) {
+                card.classList.remove('locked');
+                priceText.innerText = "AÇIK";
+                if(Game.currentSkin === i) card.classList.add('selected');
+                else card.classList.remove('selected');
+            }
         }
-        // İlk engel
-        addBlock('water');
+    }
+
+    function buySkin(id, price) {
+        if(Game.unlockedSkins.includes(id)) {
+            selectSkin(id);
+        } else {
+            if(Game.gems >= price) {
+                Game.gems -= price;
+                Game.unlockedSkins.push(id);
+                selectSkin(id);
+                updateMenu();
+            } else {
+                alert("Yetersiz Elmas!");
+            }
+        }
+    }
+
+    function selectSkin(id) {
+        if(!Game.unlockedSkins.includes(id)) return;
+        Game.currentSkin = id;
+        document.querySelectorAll('.skin-card').forEach(c => c.classList.remove('selected'));
+        // Menu update hallediyor
+        updateMenu();
+    }
+
+    // --- OYUN BAŞLATMA ---
+    function startGame() {
+        document.getElementById('menu-screen').style.display = 'none';
+        document.getElementById('player').innerText = Skins[Game.currentSkin].icon;
+        document.getElementById('game-gems').innerText = Game.gems;
         
-        // Sonraki bloklar
-        for(let i=0; i<5; i++) {
-            addBlock('grass');
+        Game.level = 1;
+        Game.hearts = 3;
+        Game.position = 0;
+        updateHearts();
+        
+        startLevel(1);
+    }
+
+    function startLevel(lvl) {
+        const container = document.getElementById('game-container');
+        const ground = document.getElementById('ground');
+        ground.innerHTML = "";
+        Game.blocks = [];
+        Game.position = 0;
+        Game.level = lvl;
+
+        // Biome Ayarı
+        container.className = "";
+        if(lvl === 1) container.classList.add('forest');
+        if(lvl === 2) container.classList.add('desert');
+        if(lvl === 3) container.classList.add('snow');
+
+        // Blokları Oluştur
+        for(let i=0; i<Game.levelLength; i++) {
+            let type = 'grass';
+            // Rastgele engel (İlk 3 blok güvenli)
+            if(i > 3 && i < Game.levelLength - 2) {
+                if(Math.random() > 0.6) type = (lvl === 2) ? 'lava' : 'water';
+            }
+            createBlock(type, i);
         }
+
+        // Kale Pozisyonu
+        const castle = document.getElementById('castle');
+        castle.style.right = "auto";
+        castle.style.left = (Game.levelLength * 80) + "px"; // Her blok 80px
 
         updateView();
-        setTimeout(moveForward, 1000); // Oyuna başla
+        setTimeout(moveLoop, 1000);
     }
 
-    function addBlock(type) {
+    function createBlock(type, index) {
         Game.blocks.push(type);
-        const div = document.createElement('div');
+        let div = document.createElement('div');
         div.className = `block ${type}`;
-        div.id = `block-${Game.blocks.length-1}`;
-        ground.appendChild(div);
+        div.id = `blk-${index}`;
+        // Dekorasyon (Çiçek vs)
+        if(type === 'grass' && Math.random() > 0.8) div.innerText = "🌻";
+        document.getElementById('ground').appendChild(div);
     }
 
-    // --- HAREKET SİSTEMİ ---
-    function moveForward() {
-        if(Game.isMoving) return;
+    // --- OYUN DÖNGÜSÜ ---
+    function moveLoop() {
+        if(Game.hearts <= 0) return; // Game Over
+        
+        let nextIdx = Game.position + 2; // Karakterin önü
+        
+        // Bölüm Bitti mi?
+        if(nextIdx >= Game.levelLength) {
+            levelComplete();
+            return;
+        }
 
-        // Önümüzdeki blok ne?
-        let nextIndex = Game.position + 2; // Karakter görsel olarak biraz geride duruyor
-        let nextBlockType = Game.blocks[nextIndex];
+        let nextType = Game.blocks[nextIdx];
 
-        if(nextBlockType === 'water') {
-            // ENGEL VAR! DUR.
-            stopAndAsk(nextIndex);
+        if(nextType === 'water' || nextType === 'lava') {
+            askQuestion(nextIdx);
         } else {
-            // YOL TEMİZ, YÜRÜ
+            // Yürü
             Game.position++;
-            Game.isMoving = true;
-            
-            // Yürüme Efekti (Zıplama)
-            steve.style.animation = "jump 0.5s";
-            
-            // Zemini Kaydır
+            document.getElementById('player').style.animation = "jump 0.5s";
             updateView();
-
-            // Animasyon bitince
             setTimeout(() => {
-                steve.style.animation = "";
-                Game.isMoving = false;
-                
-                // Sonsuz döngü için yeni blok ekle
-                if(Game.blocks.length - Game.position < 8) {
-                    generateNextPath();
-                }
-                
-                // Tekrar kontrol et ve yürü
-                moveForward();
+                document.getElementById('player').style.animation = "";
+                moveLoop();
             }, 600);
         }
     }
 
     function updateView() {
-        // Zemini sola kaydırarak karakteri ilerliyor gibi göster
-        // Her blok 100px varsayalım
-        let offset = Game.position * 100;
-        ground.style.transform = `translateX(-${offset}px)`;
+        let offset = Game.position * 80;
+        document.getElementById('ground').style.transform = `translateX(-${offset}px)`;
+        document.getElementById('castle').style.transform = `translateX(-${offset}px)`;
     }
 
-    function generateNextPath() {
-        // Rastgele engel veya yol ekle
-        let rnd = Math.random();
-        if(rnd > 0.6) {
-            addBlock('water'); // Engel
-        } else {
-            addBlock('grass'); // Yol
-        }
-    }
+    // --- SORU MEKANİĞİ ---
+    let currentAns = 0;
+    let targetIdx = 0;
 
-    // --- SORU SİSTEMİ ---
-    let currentAnswer = 0;
-    let targetBlockIndex = 0;
-
-    function stopAndAsk(blockIndex) {
-        targetBlockIndex = blockIndex;
+    function askQuestion(idx) {
+        targetIdx = idx;
         
-        // Soruyu Hazırla
+        // İşlem seçimi
         let a = Math.floor(Math.random() * 9) + 2;
         let b = Math.floor(Math.random() * 5) + 2;
-        let type = Math.random() > 0.5 ? 'x' : '÷';
         let txt;
-
-        if(type === 'x') {
-            currentAnswer = a * b;
+        
+        if(Math.random() > 0.5) {
+            currentAns = a * b;
             txt = `${a} x ${b}`;
         } else {
             let div = a * b;
-            currentAnswer = a;
+            currentAns = a;
             txt = `${div} ÷ ${b}`;
         }
 
         document.getElementById('q-text').innerText = txt + " = ?";
         
         // Şıklar
-        let opts = [currentAnswer];
-        while(opts.length < 3) {
+        let opts = [currentAns];
+        while(opts.length < 4) {
             let f = Math.floor(Math.random() * 20) + 1;
             if(!opts.includes(f)) opts.push(f);
         }
@@ -300,57 +379,65 @@
 
         let html = '';
         opts.forEach(o => {
-            // Blok Görünümlü Butonlar
-            html += `<div class="craft-btn" onclick="checkAnswer(${o}, this)" style="background:${getRandomColor()}">${o}</div>`;
+            html += `<div class="mc-btn" onclick="check(${o}, this)">${o}</div>`;
         });
         document.getElementById('opt-area').innerHTML = html;
-
-        // Paneli Aç
-        panel.classList.add('active');
+        document.getElementById('craft-modal').style.display = 'flex';
     }
 
-    function checkAnswer(val, btn) {
-        if(val === currentAnswer) {
-            // DOĞRU!
-            panel.classList.remove('active');
+    function check(val, btn) {
+        if(val === currentAns) {
+            // DOĞRU
+            document.getElementById('craft-modal').style.display = 'none';
             
-            // Bloğu Değiştir (İnşa Et)
-            let blk = document.getElementById(`block-${targetBlockIndex}`);
-            blk.className = "block bridge"; // Köprü oldu!
-            Game.blocks[targetBlockIndex] = 'bridge'; // Datayı güncelle
+            // Bloğu değiştir
+            let blk = document.getElementById(`blk-${targetIdx}`);
+            blk.className = "block bridge";
+            blk.innerText = ""; // Varsa suyu sil
+            Game.blocks[targetIdx] = 'bridge';
+            
+            Game.gems += 5;
+            document.getElementById('game-gems').innerText = Game.gems;
 
-            // Efekt
-            showNotify("KÖPRÜ HAZIR!");
-            Game.score++;
-            document.getElementById('score').innerText = Game.score;
-
-            // Devam et
-            setTimeout(moveForward, 500);
-
+            setTimeout(moveLoop, 500);
         } else {
             // YANLIŞ
-            btn.style.background = "#e74c3c"; // Kırmızı yap
-            btn.style.borderColor = "#c0392b";
-            // Devam etme, tekrar denesin
+            btn.style.background = "#e74c3c";
+            Game.hearts--;
+            updateHearts();
+            if(Game.hearts <= 0) gameOver();
         }
     }
 
-    function getRandomColor() {
-        const colors = ['#f1c40f', '#e67e22', '#1abc9c', '#9b59b6'];
-        return colors[Math.floor(Math.random() * colors.length)];
+    function updateHearts() {
+        let h = "";
+        for(let i=0; i<Game.hearts; i++) h += "❤️";
+        document.getElementById('hearts').innerText = h;
     }
 
-    function showNotify(txt) {
-        let n = document.getElementById('msg');
-        n.innerText = txt;
-        n.style.display = 'block';
-        n.style.animation = 'none';
-        n.offsetHeight; /* trigger reflow */
-        n.style.animation = 'floatUp 1s forwards';
+    // --- BİTİŞ & GAME OVER ---
+    function levelComplete() {
+        alert(`BÖLÜM ${Game.level} TAMAMLANDI! +50 Elmas`);
+        Game.gems += 50;
+        
+        if(Game.level < 3) {
+            startLevel(Game.level + 1);
+        } else {
+            alert("OYUN BİTTİ! EFSANE İNŞAATÇISIN!");
+            document.getElementById('menu-screen').style.display = 'flex';
+            updateMenu();
+        }
     }
 
-    // Başlat
-    init();
+    function gameOver() {
+        alert("CANIN BİTTİ! Ana menüye dönülüyor.");
+        document.getElementById('craft-modal').style.display = 'none';
+        document.getElementById('menu-screen').style.display = 'flex';
+        updateMenu();
+    }
+
+    // Başlangıç ayarları
+    updateMenu();
 
 </script>
 </body>
