@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Cube Math: Builder</title>
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+    :root {
+        --sky: #87CEEB;
+        --grass: #7CFC00;
+        --dirt: #8B4513;
+        --stone: #808080;
+    }
+
+    body {
+        margin: 0;
+        background-color: var(--sky);
+        font-family: 'Press Start 2P', cursive;
+        overflow: hidden;
+        touch-action: none;
+        user-select: none;
+    }
+
+    /* OYUN ALANI */
+    #game-container {
+        position: relative;
+        width: 100%;
+        height: 100vh;
+        background: linear-gradient(to bottom, #87CEEB 60%, #fff 100%);
+        overflow: hidden;
+    }
+
+    /* KARAKTER VE DÜNYA */
+    .character {
+        position: absolute;
+        bottom: 35%; /* Platformun üstünde */
+        left: 20%;
+        font-size: 60px;
+        transition: left 0.5s, bottom 0.3s;
+        z-index: 10;
+        filter: drop-shadow(5px 5px 0 rgba(0,0,0,0.3));
+    }
+    
+    .ground-layer {
+        position: absolute;
+        bottom: 0;
+        width: 200%; /* Hareket etmesi için geniş */
+        height: 35%;
+        display: flex;
+        transition: transform 0.5s linear;
+    }
+
+    .block {
+        width: 100px;
+        height: 100%;
+        box-sizing: border-box;
+        border-right: 2px solid rgba(0,0,0,0.1);
+        position: relative;
+    }
+    
+    .block.grass { background: linear-gradient(to bottom, #4CAF50 20%, #795548 20%); }
+    .block.water { background: linear-gradient(to bottom, #2980b9, #3498db); border-top: 5px solid rgba(255,255,255,0.5); }
+    .block.bridge { background: #8e44ad; border: 4px solid #f1c40f; box-shadow: inset 0 0 20px #2c3e50; }
+
+    /* UI ÜST KISIM */
+    .hud {
+        position: absolute; top: 0; left: 0; width: 100%;
+        padding: 20px;
+        display: flex; justify-content: space-between;
+        box-sizing: border-box;
+    }
+    .score-box {
+        background: rgba(0,0,0,0.5);
+        color: white;
+        padding: 10px 20px;
+        border-radius: 10px;
+        border: 4px solid white;
+    }
+
+    /* SORU PANELİ (Minecraft Envanteri Gibi) */
+    .crafting-panel {
+        position: absolute;
+        bottom: 40%;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #C6C6C6;
+        border: 4px solid #373737;
+        padding: 10px;
+        display: none; /* Başlangıçta gizli */
+        flex-direction: column;
+        align-items: center;
+        box-shadow: 10px 10px 0 rgba(0,0,0,0.5);
+        z-index: 20;
+    }
+    
+    .crafting-panel.active { display: flex; animation: popUp 0.3s; }
+
+    .question-display {
+        background: #8B8B8B;
+        color: white;
+        padding: 15px;
+        width: 250px;
+        text-align: center;
+        margin-bottom: 15px;
+        border: 2px solid #373737;
+        box-shadow: inset 2px 2px 0 #000;
+        font-size: 20px;
+        line-height: 1.5;
+    }
+
+    .options-grid {
+        display: flex;
+        gap: 10px;
+    }
+
+    .craft-btn {
+        width: 80px;
+        height: 80px;
+        background: #8B8B8B;
+        border: 4px solid #fff;
+        border-right-color: #373737;
+        border-bottom-color: #373737;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+        cursor: pointer;
+        position: relative;
+    }
+    .craft-btn:active { border: 4px solid #373737; border-right-color: #fff; border-bottom-color: #fff; }
+    
+    .craft-btn::after {
+        content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(0,0,0,0.1); pointer-events: none;
+    }
+
+    /* BLOK EFEKTLERİ */
+    @keyframes popUp { from { transform: translateX(-50%) scale(0.5); } to { transform: translateX(-50%) scale(1); } }
+    @keyframes jump { 0% { bottom: 35%; } 50% { bottom: 55%; } 100% { bottom: 35%; } }
+
+    .notification {
+        position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%);
+        font-size: 40px; color: #f1c40f; text-shadow: 4px 4px 0 #000;
+        display: none; animation: floatUp 1s forwards; z-index: 50;
+    }
+    @keyframes floatUp { 0% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -100px); } }
+
+</style>
+</head>
+<body>
+
+<div id="game-container">
+    <div class="hud">
+        <div class="score-box">Elmas: <span id="score">0</span> 💎</div>
+        <div class="score-box">Seviye: <span id="level">1</span></div>
+    </div>
+
+    <div class="character" id="steve">🟦</div>
+    <div id="msg" class="notification">+1 BLOK!</div>
+
+    <div class="ground-layer" id="ground">
+        </div>
+
+    <div class="crafting-panel" id="panel">
+        <div style="font-size: 12px; margin-bottom: 5px; color: #333;">KÖPRÜ İNŞA ET:</div>
+        <div class="question-display" id="q-text">10 ÷ 2 = ?</div>
+        <div class="options-grid" id="opt-area">
+            </div>
+    </div>
+</div>
+
+<script>
+    // --- OYUN AYARLARI ---
+    const Game = {
+        score: 0,
+        level: 1,
+        position: 0, // Kaçıncı bloktayız
+        isMoving: false,
+        blocks: [] // Blok tipleri (grass, water)
+    };
+
+    const steve = document.getElementById('steve');
+    const ground = document.getElementById('ground');
+    const panel = document.getElementById('panel');
+
+    // --- BAŞLANGIÇ ---
+    function init() {
+        // İlk 10 bloğu oluştur (Düz zemin)
+        for(let i=0; i<5; i++) {
+            addBlock('grass');
+        }
+        // İlk engel
+        addBlock('water');
+        
+        // Sonraki bloklar
+        for(let i=0; i<5; i++) {
+            addBlock('grass');
+        }
+
+        updateView();
+        setTimeout(moveForward, 1000); // Oyuna başla
+    }
+
+    function addBlock(type) {
+        Game.blocks.push(type);
+        const div = document.createElement('div');
+        div.className = `block ${type}`;
+        div.id = `block-${Game.blocks.length-1}`;
+        ground.appendChild(div);
+    }
+
+    // --- HAREKET SİSTEMİ ---
+    function moveForward() {
+        if(Game.isMoving) return;
+
+        // Önümüzdeki blok ne?
+        let nextIndex = Game.position + 2; // Karakter görsel olarak biraz geride duruyor
+        let nextBlockType = Game.blocks[nextIndex];
+
+        if(nextBlockType === 'water') {
+            // ENGEL VAR! DUR.
+            stopAndAsk(nextIndex);
+        } else {
+            // YOL TEMİZ, YÜRÜ
+            Game.position++;
+            Game.isMoving = true;
+            
+            // Yürüme Efekti (Zıplama)
+            steve.style.animation = "jump 0.5s";
+            
+            // Zemini Kaydır
+            updateView();
+
+            // Animasyon bitince
+            setTimeout(() => {
+                steve.style.animation = "";
+                Game.isMoving = false;
+                
+                // Sonsuz döngü için yeni blok ekle
+                if(Game.blocks.length - Game.position < 8) {
+                    generateNextPath();
+                }
+                
+                // Tekrar kontrol et ve yürü
+                moveForward();
+            }, 600);
+        }
+    }
+
+    function updateView() {
+        // Zemini sola kaydırarak karakteri ilerliyor gibi göster
+        // Her blok 100px varsayalım
+        let offset = Game.position * 100;
+        ground.style.transform = `translateX(-${offset}px)`;
+    }
+
+    function generateNextPath() {
+        // Rastgele engel veya yol ekle
+        let rnd = Math.random();
+        if(rnd > 0.6) {
+            addBlock('water'); // Engel
+        } else {
+            addBlock('grass'); // Yol
+        }
+    }
+
+    // --- SORU SİSTEMİ ---
+    let currentAnswer = 0;
+    let targetBlockIndex = 0;
+
+    function stopAndAsk(blockIndex) {
+        targetBlockIndex = blockIndex;
+        
+        // Soruyu Hazırla
+        let a = Math.floor(Math.random() * 9) + 2;
+        let b = Math.floor(Math.random() * 5) + 2;
+        let type = Math.random() > 0.5 ? 'x' : '÷';
+        let txt;
+
+        if(type === 'x') {
+            currentAnswer = a * b;
+            txt = `${a} x ${b}`;
+        } else {
+            let div = a * b;
+            currentAnswer = a;
+            txt = `${div} ÷ ${b}`;
+        }
+
+        document.getElementById('q-text').innerText = txt + " = ?";
+        
+        // Şıklar
+        let opts = [currentAnswer];
+        while(opts.length < 3) {
+            let f = Math.floor(Math.random() * 20) + 1;
+            if(!opts.includes(f)) opts.push(f);
+        }
+        opts.sort(()=>Math.random()-0.5);
+
+        let html = '';
+        opts.forEach(o => {
+            // Blok Görünümlü Butonlar
+            html += `<div class="craft-btn" onclick="checkAnswer(${o}, this)" style="background:${getRandomColor()}">${o}</div>`;
+        });
+        document.getElementById('opt-area').innerHTML = html;
+
+        // Paneli Aç
+        panel.classList.add('active');
+    }
+
+    function checkAnswer(val, btn) {
+        if(val === currentAnswer) {
+            // DOĞRU!
+            panel.classList.remove('active');
+            
+            // Bloğu Değiştir (İnşa Et)
+            let blk = document.getElementById(`block-${targetBlockIndex}`);
+            blk.className = "block bridge"; // Köprü oldu!
+            Game.blocks[targetBlockIndex] = 'bridge'; // Datayı güncelle
+
+            // Efekt
+            showNotify("KÖPRÜ HAZIR!");
+            Game.score++;
+            document.getElementById('score').innerText = Game.score;
+
+            // Devam et
+            setTimeout(moveForward, 500);
+
+        } else {
+            // YANLIŞ
+            btn.style.background = "#e74c3c"; // Kırmızı yap
+            btn.style.borderColor = "#c0392b";
+            // Devam etme, tekrar denesin
+        }
+    }
+
+    function getRandomColor() {
+        const colors = ['#f1c40f', '#e67e22', '#1abc9c', '#9b59b6'];
+        return colors[Math.floor(Math.random() * colors.length)];
+    }
+
+    function showNotify(txt) {
+        let n = document.getElementById('msg');
+        n.innerText = txt;
+        n.style.display = 'block';
+        n.style.animation = 'none';
+        n.offsetHeight; /* trigger reflow */
+        n.style.animation = 'floatUp 1s forwards';
+    }
+
+    // Başlat
+    init();
+
+</script>
+</body>
+</html>
